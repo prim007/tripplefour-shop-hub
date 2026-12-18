@@ -1,5 +1,5 @@
 # Selected security fixes
 
 - [x] Protect wholesale banking information and verify access checks.
-- [ ] Retail age-proof bypass: awaiting approval for staff-verified age approval or a verification provider.
-- [ ] Dispensary age-proof bypass: awaiting the same age-verification decision.
+- [x] Dispensary orders require a signed-in account.
+- [ ] Retail and dispensary age proof: both still accept a self-declared 21+ click. Waiting on the owner's choice: staff-verified ID approval before ordering, or keep self-declaration.

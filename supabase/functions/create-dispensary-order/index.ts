@@ -48,7 +48,6 @@ Deno.serve(async (req) => {
     const {
       business_name,
       contact_name,
-      email,
       phone,
       delivery_address,
       items,
@@ -57,6 +56,24 @@ Deno.serve(async (req) => {
       delivery_zone_id,
       age_token,
     } = body ?? {};
+
+    // Require a signed-in account — wholesale orders may not be created anonymously.
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, serviceRoleKey);
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const accessToken = authHeader.toLowerCase().startsWith("bearer ")
+      ? authHeader.slice(7).trim()
+      : "";
+    if (!accessToken) {
+      return json({ error: "Please sign in to place a wholesale order." }, 401);
+    }
+    const { data: authData, error: authError } = await supabase.auth.getUser(accessToken);
+    if (authError || !authData?.user) {
+      return json({ error: "Please sign in to place a wholesale order." }, 401);
+    }
+    // Order emails always go to the verified account email, never a caller-supplied address.
+    const email = (authData.user.email ?? "").trim().toLowerCase();
 
     if (!business_name || !contact_name || !email || !phone || !delivery_address) {
       return json({ error: "Missing required business details" }, 400);
@@ -117,10 +134,6 @@ Deno.serve(async (req) => {
         quantity: 1,
       });
     }
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, serviceRoleKey);
 
     // Server-authoritative delivery fee based on the selected delivery zone
     let deliveryFee = 0;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { Building2, Download, Loader2, Minus, Plus, ShieldCheck, ShoppingCart, Trash2, Truck } from "lucide-react";
 import jsPDF from "jspdf";
@@ -13,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/context/AuthContext";
 import { AGE_TOKEN_KEY, AGE_VERIFIED_KEY, hasUnexpiredAgeToken } from "@/lib/age-verification";
 import { products, categories, type Product } from "@/data/products";
 import logoUrl from "@/assets/tripple444-logo.png";
@@ -35,7 +37,11 @@ interface DeliveryZone {
   fee: number;
 }
 
+const DRAFT_KEY = "tripplefour_dispensary_draft";
+
 export default function Dispensaries() {
+  const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
   const [qty, setQty] = useState<Record<string, number>>({});
   const [customRequests, setCustomRequests] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -53,6 +59,27 @@ export default function Dispensaries() {
     delivery_postal_code: "",
     notes: "",
   });
+
+  // Restore an order that was in progress before the sign-in step.
+  useEffect(() => {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    if (!raw) return;
+    sessionStorage.removeItem(DRAFT_KEY);
+    try {
+      const draft = JSON.parse(raw);
+      if (draft.qty) setQty(draft.qty);
+      if (draft.form) setForm((f) => ({ ...f, ...draft.form }));
+      if (typeof draft.customRequests === "string") setCustomRequests(draft.customRequests);
+      if (typeof draft.zoneId === "string") setZoneId(draft.zoneId);
+    } catch {
+      // ignore an unreadable draft
+    }
+  }, []);
+
+  // Orders use the signed-in account's email address.
+  useEffect(() => {
+    if (user?.email) setForm((f) => (f.email === user.email ? f : { ...f, email: user.email! }));
+  }, [user?.email]);
 
   useEffect(() => {
     supabase
@@ -235,6 +262,13 @@ export default function Dispensaries() {
   };
 
   const handleSubmit = async () => {
+    if (authLoading) return;
+    if (!user) {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ qty, form, customRequests, zoneId }));
+      toast({ title: "Sign in to order", description: "Please sign in or create an account. Your order will be kept." });
+      navigate("/auth?redirect=/dispensaries");
+      return;
+    }
     if (!form.business_name || !form.contact_name || !form.email || !form.phone || !form.delivery_address || !form.delivery_city) {
       toast({ title: "Missing details", description: "Please complete all required fields.", variant: "destructive" });
       return;
@@ -342,7 +376,11 @@ export default function Dispensaries() {
                   <div>
                     <Label htmlFor="email">Email *</Label>
                     <Input id="email" type="email" maxLength={255} value={form.email}
+                      readOnly={!!user} className={user ? "bg-muted" : undefined} aria-describedby="email-hint"
                       onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                    <p id="email-hint" className="mt-1 text-xs text-muted-foreground">
+                      {user ? "Order emails go to your account email." : "You'll sign in before submitting; order emails go to your account email."}
+                    </p>
                   </div>
                   <div>
                     <Label htmlFor="phone">Phone *</Label>
