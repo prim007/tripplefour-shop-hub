@@ -6,8 +6,10 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
+import { useWholesaleBanking } from "@/hooks/useWholesaleBanking";
 
 export default function LefLabsOrderComplete() {
+  const banking = useWholesaleBanking();
   const [params] = useSearchParams();
   const ref = params.get("ref") || "";
   const status = (params.get("status") || "success").toLowerCase();
@@ -78,7 +80,14 @@ export default function LefLabsOrderComplete() {
                 </div>
               )}
 
-              {isEft && ref && (
+              {isEft && ref && !banking.data && (
+                <div className="mt-6 space-y-3">
+                  <p>Sign in as an approved partner to view banking details. If access cannot be checked, please retry.</p>
+                  <Button onClick={() => banking.refetch()}>Retry access check</Button>
+                  <Button asChild variant="outline"><Link to={`/auth?redirect=${encodeURIComponent(`/partners/lef-labs/order-complete?ref=${encodeURIComponent(ref)}&method=eft`)}`}>Sign in</Link></Button>
+                </div>
+              )}
+              {isEft && ref && banking.data && (
                 <div className="mt-6 rounded-xl border-2 border-dashed border-primary/40 bg-card p-5 text-left">
                   <div className="mb-3 flex items-center gap-2">
                     <Building2 className="h-5 w-5 text-primary" />
@@ -90,20 +99,20 @@ export default function LefLabsOrderComplete() {
                   </p>
                   <dl className="mt-4 grid grid-cols-[140px_1fr] gap-y-2 text-sm">
                     <dt className="text-muted-foreground">Account name</dt>
-                    <dd className="font-semibold">Lëf Labs</dd>
+                    <dd className="font-semibold">{banking.data.account_name}</dd>
                     <dt className="text-muted-foreground">Bank</dt>
-                    <dd className="font-semibold">Absa</dd>
+                    <dd className="font-semibold">{banking.data.bank}</dd>
                     <dt className="text-muted-foreground">Branch code</dt>
-                    <dd className="font-mono font-semibold">632005</dd>
+                    <dd className="font-mono font-semibold">{banking.data.branch_code}</dd>
                     <dt className="text-muted-foreground">Account no.</dt>
                     <dd className="font-mono font-semibold flex items-center gap-2">
-                      4078121856
-                      <button type="button" onClick={() => copy("4078121856", "Account number")} className="text-primary hover:underline">
+                      {banking.data.account_number}
+                      <Button size="icon" variant="ghost" aria-label="Copy account number" onClick={() => copy(banking.data?.account_number ?? "", "Account number")}>
                         <Copy className="h-3.5 w-3.5" />
-                      </button>
+                      </Button>
                     </dd>
                     <dt className="text-muted-foreground">Type</dt>
-                    <dd className="font-semibold">Cheque</dd>
+                    <dd className="font-semibold">{banking.data.account_type}</dd>
                     <dt className="text-muted-foreground">Reference *</dt>
                     <dd className="font-mono font-bold text-primary flex items-center gap-2">
                       {ref}

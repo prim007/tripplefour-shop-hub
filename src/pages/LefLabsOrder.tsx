@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import StrainThumb from "@/components/StrainThumb";
 import { LEFLABS_PRODUCTS, LEFLABS_PRODUCT_MAP, type LefLabsProduct } from "@/data/leflabsProducts";
 import { useAuth } from "@/context/AuthContext";
+import { useWholesaleBanking } from "@/hooks/useWholesaleBanking";
 
 type CartItem = { id: string; quantity: number };
 
@@ -21,6 +22,7 @@ const CATEGORIES = Array.from(new Set(LEFLABS_PRODUCTS.map((p) => p.category)));
 
 export default function LefLabsOrder() {
   const { user, loading: authLoading } = useAuth();
+  const banking = useWholesaleBanking();
   const navigate = useNavigate();
   useEffect(() => {
     if (!authLoading && !user) {
@@ -105,6 +107,19 @@ export default function LefLabsOrder() {
       setSubmitting(false);
     }
   };
+
+  if (authLoading || (user && banking.isPending)) {
+    return <main className="flex min-h-screen items-center justify-center"><Loader2 className="h-6 w-6 animate-spin" aria-label="Checking partner access" /></main>;
+  }
+  if (!user) return null;
+  if (!banking.data) {
+    return <main className="mx-auto max-w-xl space-y-4 px-4 py-16">
+      <h1 className="font-display text-2xl font-bold">Partner access required</h1>
+      <p>Approved partner access is required, or banking details are temporarily unavailable. Please contact support if needed.</p>
+      <Button onClick={() => banking.refetch()}>Retry access check</Button>
+      <Button asChild variant="outline"><Link to="/partners/lef-labs">Back to catalogue</Link></Button>
+    </main>;
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -291,15 +306,15 @@ export default function LefLabsOrder() {
                 </p>
                 <dl className="mt-3 grid grid-cols-[120px_1fr] gap-y-1.5 text-sm">
                   <dt className="text-muted-foreground">Account name</dt>
-                  <dd className="font-semibold">Lëf Labs</dd>
+                  <dd className="font-semibold">{banking.data.account_name}</dd>
                   <dt className="text-muted-foreground">Bank</dt>
-                  <dd className="font-semibold">Absa</dd>
+                  <dd className="font-semibold">{banking.data.bank}</dd>
                   <dt className="text-muted-foreground">Branch code</dt>
-                  <dd className="font-mono font-semibold">632005</dd>
+                  <dd className="font-mono font-semibold">{banking.data.branch_code}</dd>
                   <dt className="text-muted-foreground">Account no.</dt>
-                  <dd className="font-mono font-semibold">4078121856</dd>
+                  <dd className="font-mono font-semibold">{banking.data.account_number}</dd>
                   <dt className="text-muted-foreground">Type</dt>
-                  <dd className="font-semibold">Cheque</dd>
+                  <dd className="font-semibold">{banking.data.account_type}</dd>
                   <dt className="text-muted-foreground">Reference</dt>
                   <dd className="font-semibold">Your <span className="font-mono text-primary">LEF-XXXXXXXXXX</span> order code</dd>
                 </dl>
