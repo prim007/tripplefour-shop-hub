@@ -319,6 +319,9 @@ export default function Checkout() {
       id: i.product.id,
       name: i.product.name,
       quantity: i.quantity,
+      box: i.product.box
+        ? { box_id: i.product.box.boxId, picks: i.product.box.picks, addons: i.product.box.addons }
+        : undefined,
     }));
 
     try {
@@ -338,7 +341,13 @@ export default function Checkout() {
       });
 
       if (error || !result?.id) {
-        toast({ title: "Error", description: result?.error || "Failed to place order. Please try again.", variant: "destructive" });
+        // A refused order (e.g. a box item sold out) carries its reason in the response body.
+        let reason: string | undefined = result?.error;
+        const response = (error as { context?: Response } | null)?.context;
+        if (!reason && response && typeof response.json === "function") {
+          reason = await response.json().then((b) => b?.error).catch(() => undefined);
+        }
+        toast({ title: "Order not placed", description: reason || "Failed to place order. Please try again.", variant: "destructive" });
         setSubmitting(false);
         return;
       }
@@ -351,7 +360,11 @@ export default function Checkout() {
       setDeliveryZoneName(result.delivery_zone_name || selectedZone.zone_name);
       setStatusToken(result.status_token || "");
       setInvoiceItems(
-        items.map((i) => ({ name: i.product.name, quantity: i.quantity, price: i.product.price })),
+        items.map((i) => ({
+          name: i.product.box ? `${i.product.name} (${i.product.box.lines.join(", ")})` : i.product.name,
+          quantity: i.quantity,
+          price: i.product.price,
+        })),
       );
       setInvoiceSubtotal(totalPrice);
       Analytics.beginCheckout(gaItems, result.total, promoApplied ? promoCode : undefined);
@@ -700,8 +713,13 @@ export default function Checkout() {
                 <h2 className="font-display text-lg font-semibold">Order Summary</h2>
                 <div className="space-y-3">
                   {items.map((item) => (
-                    <div key={item.product.id} className="flex justify-between text-sm">
-                      <span>{item.product.name} × {item.quantity}</span>
+                    <div key={item.product.id} className="flex justify-between gap-3 text-sm">
+                      <span>
+                        {item.product.name} × {item.quantity}
+                        {item.product.box && (
+                          <span className="mt-0.5 block text-xs text-muted-foreground">{item.product.box.lines.join(" · ")}</span>
+                        )}
+                      </span>
                       <span className="font-medium">R{(item.product.price * item.quantity).toLocaleString()}</span>
                     </div>
                   ))}

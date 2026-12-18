@@ -1,5 +1,42 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { generateOrderRef } from "../_shared/order-ref.ts";
+import {
+  describeBox,
+  priceBox,
+  stockNeeds,
+  stockShortfall,
+  type BoxDef,
+  type BoxItemDef,
+  type BoxOrderLine,
+  type StockNeeds,
+} from "../_shared/box-pricing.ts";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_BOX_LINES = 10;
+const MAX_BOXES_PER_LINE = 20;
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+// A built box arrives as { box_id, picks: { itemId: qty }, addons: { itemId: qty } }.
+// Only ids and quantities are read; names, prices and stock come from the database.
+function readQtyMap(raw: unknown): Record<string, number> | null {
+  if (raw == null) return {};
+  if (typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: Record<string, number> = {};
+  const keys = Object.keys(raw as Record<string, unknown>);
+  if (keys.length > 60) return null;
+  for (const key of keys) {
+    const qty = Number((raw as Record<string, unknown>)[key]);
+    if (!UUID_RE.test(key) || !Number.isInteger(qty) || qty < 0 || qty > 100) return null;
+    if (qty > 0) out[key] = qty;
+  }
+  return out;
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -205,9 +242,31 @@ Deno.serve(async (req) => {
     }
 
     let subtotal = 0;
-    const validatedItems: { id: string; name: string; price: number; quantity: number }[] = [];
+    const validatedItems: {
+      id: string;
+      name: string;
+      price: number;
+      quantity: number;
+      box?: { picks: { name: string; quantity: number }[]; addons: { name: string; quantity: number; price: number }[] };
+    }[] = [];
+    const boxRequests: { boxId: string; picks: Record<string, number>; addons: Record<string, number>; quantity: number }[] = [];
 
     for (const item of items) {
+      if (item?.box) {
+        const picks = readQtyMap(item.box.picks);
+        const addons = readQtyMap(item.box.addons);
+        if (typeof item.box.box_id !== "string" || !UUID_RE.test(item.box.box_id) || !picks || !addons) {
+          return jsonResponse({ error: "That box selection is not valid. Please rebuild your box." }, 400);
+        }
+        boxRequests.push({
+          boxId: item.box.box_id,
+          picks,
+          addons,
+          quantity: Math.max(1, Math.min(MAX_BOXES_PER_LINE, Math.floor(Number(item.quantity) || 1))),
+        });
+        continue;
+      }
+
       const product = PRODUCT_CATALOG[item.id];
       if (!product) {
         return new Response(JSON.stringify({ error: `Unknown product: ${item.id}` }), {
@@ -219,6 +278,61 @@ Deno.serve(async (req) => {
       const quantity = Math.max(1, Math.min(100, Math.floor(Number(item.quantity) || 1)));
       subtotal += product.price * quantity;
       validatedItems.push({ id: item.id, name: product.name, price: product.price, quantity });
+    }
+
+    // Box Variety lines: priced and stock-checked from the database, never from the request.
+    let boxNeeds: StockNeeds | null = null;
+    if (boxRequests.length > 0) {
+      if (boxRequests.length > MAX_BOX_LINES) {
+        return jsonResponse({ error: "Too many different boxes in one order." }, 400);
+      }
+      const boxIds = [...new Set(boxRequests.map((r) => r.boxId))];
+      const itemIds = [...new Set(boxRequests.flatMap((r) => [...Object.keys(r.picks), ...Object.keys(r.addons)]))];
+
+      const { data: boxRows, error: boxError } = await supabase
+        .from("variety_boxes")
+        .select("id, slug, name, price, pick_count, categories, stock, active")
+        .in("id", boxIds);
+      const { data: itemRows, error: itemError } = itemIds.length
+        ? await supabase
+            .from("box_items")
+            .select("id, name, category, price, is_addon, stock, active")
+            .in("id", itemIds)
+        : { data: [], error: null };
+      if (boxError || itemError) {
+        console.error("Box lookup failed:", boxError ?? itemError);
+        return jsonResponse({ error: "We couldn't check box stock just now. Please try again." }, 500);
+      }
+
+      const itemDefs: BoxItemDef[] = (itemRows ?? []).map((i) => ({ ...i, price: Number(i.price) }));
+      const lines: BoxOrderLine[] = [];
+      for (const request of boxRequests) {
+        const row = (boxRows ?? []).find((b) => b.id === request.boxId);
+        if (!row) return jsonResponse({ error: "One of your boxes is no longer available." }, 400);
+        const box: BoxDef = { ...row, price: Number(row.price), categories: row.categories ?? [] };
+        const selection = { picks: request.picks, addons: request.addons };
+        const priced = priceBox(box, itemDefs, selection);
+        if (priced.error) return jsonResponse({ error: priced.error }, 400);
+
+        lines.push({ box, selection, quantity: request.quantity });
+        subtotal += priced.unitPrice * request.quantity;
+        validatedItems.push({
+          id: `box:${row.slug}`,
+          name: `${box.name} (${describeBox(priced)})`.slice(0, 600),
+          price: priced.unitPrice,
+          quantity: request.quantity,
+          box: {
+            picks: priced.picks.map((l) => ({ name: l.name, quantity: l.quantity })),
+            addons: priced.addons.map((l) => ({ name: l.name, quantity: l.quantity, price: l.price })),
+          },
+        });
+      }
+
+      const short = stockShortfall(lines, itemDefs);
+      if (short) {
+        return jsonResponse({ error: `Sorry, ${short} is out of stock. Please change your box and try again.` }, 409);
+      }
+      boxNeeds = stockNeeds(lines);
     }
 
     const { data: zone, error: zoneError } = await supabase
@@ -269,6 +383,22 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Take the box stock off in one step, so two shoppers can't both get the last one.
+    if (boxNeeds) {
+      const { error: stockError } = await supabase.rpc("reserve_box_stock", {
+        p_boxes: boxNeeds.boxes,
+        p_items: boxNeeds.items,
+      });
+      if (stockError) {
+        const soldOut = /BOX_OUT_OF_STOCK:(.+)/.exec(stockError.message ?? "");
+        if (soldOut) {
+          return jsonResponse({ error: `Sorry, ${soldOut[1].trim()} just sold out. Please change your box and try again.` }, 409);
+        }
+        console.error("Box stock reservation failed:", stockError);
+        return jsonResponse({ error: "We couldn't reserve your box just now. Please try again." }, 500);
+      }
+    }
+
     const { data: order, error: insertError } = await supabase
       .from("orders")
       .insert({
@@ -292,6 +422,13 @@ Deno.serve(async (req) => {
 
     if (insertError) {
       console.error("Order insert error:", insertError);
+      if (boxNeeds) {
+        const { error: releaseError } = await supabase.rpc("release_box_stock", {
+          p_boxes: boxNeeds.boxes,
+          p_items: boxNeeds.items,
+        });
+        if (releaseError) console.error("Box stock release failed:", releaseError);
+      }
       return new Response(JSON.stringify({ error: "Failed to create order" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

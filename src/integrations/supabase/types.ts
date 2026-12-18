@@ -243,6 +243,49 @@ export type Database = {
         }
         Relationships: []
       }
+      box_items: {
+        Row: {
+          active: boolean
+          category: string
+          created_at: string
+          description: string
+          id: string
+          is_addon: boolean
+          name: string
+          price: number
+          sort_order: number
+          stock: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          category: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_addon?: boolean
+          name: string
+          price?: number
+          sort_order?: number
+          stock?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_addon?: boolean
+          name?: string
+          price?: number
+          sort_order?: number
+          stock?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       delivery_zones: {
         Row: {
           created_at: string
@@ -535,6 +578,58 @@ export type Database = {
         }
         Relationships: []
       }
+      variety_boxes: {
+        Row: {
+          active: boolean
+          categories: string[]
+          created_at: string
+          description: string
+          id: string
+          image_url: string | null
+          name: string
+          pick_count: number
+          price: number
+          slug: string
+          sort_order: number
+          stock: number
+          tagline: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          categories?: string[]
+          created_at?: string
+          description?: string
+          id?: string
+          image_url?: string | null
+          name: string
+          pick_count?: number
+          price: number
+          slug: string
+          sort_order?: number
+          stock?: number
+          tagline?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          categories?: string[]
+          created_at?: string
+          description?: string
+          id?: string
+          image_url?: string | null
+          name?: string
+          pick_count?: number
+          price?: number
+          slug?: string
+          sort_order?: number
+          stock?: number
+          tagline?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       wholesale_partners: {
         Row: {
           approved_at: string
@@ -599,6 +694,14 @@ export type Database = {
           msg_id: number
           read_ct: number
         }[]
+      }
+      release_box_stock: {
+        Args: { p_boxes: Json; p_items: Json }
+        Returns: undefined
+      }
+      reserve_box_stock: {
+        Args: { p_boxes: Json; p_items: Json }
+        Returns: undefined
       }
     }
     Enums: {

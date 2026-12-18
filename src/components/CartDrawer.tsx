@@ -40,6 +40,9 @@ export default function CartDrawer() {
                   />
                   <div className="flex-1 min-w-0">
                     <p className="truncate text-sm font-semibold">{item.product.name}</p>
+                    {item.product.box && (
+                      <p className="line-clamp-2 text-xs text-muted-foreground">{item.product.box.lines.join(" · ")}</p>
+                    )}
                     <p className="text-sm font-bold text-primary">
                       R{(item.product.price * item.quantity).toLocaleString()}
                     </p>

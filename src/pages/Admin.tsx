@@ -11,6 +11,7 @@ import { downloadInvoicePdf, type InvoiceStatus } from "@/lib/invoicePdf";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AdminAffiliates from "@/components/AdminAffiliates";
+import AdminBoxes from "@/components/AdminBoxes";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface Order {
@@ -303,6 +304,7 @@ export default function Admin() {
               <TabsTrigger value="abandoned">
                 Abandoned {carts.length > 0 && <span className="ml-1.5 rounded-full bg-accent/20 px-1.5 text-[10px]">{carts.length}</span>}
               </TabsTrigger>
+              <TabsTrigger value="boxes">Boxes</TabsTrigger>
               <TabsTrigger value="affiliates">Affiliates</TabsTrigger>
               <TabsTrigger value="emails">Emails</TabsTrigger>
 
@@ -438,6 +440,10 @@ export default function Admin() {
               </div>
             ))}
               </div>
+            </TabsContent>
+
+            <TabsContent value="boxes" className="mt-4">
+              <AdminBoxes adminKey={adminKey} />
             </TabsContent>
 
             <TabsContent value="affiliates" className="mt-4">

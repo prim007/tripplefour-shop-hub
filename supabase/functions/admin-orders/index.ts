@@ -1,4 +1,34 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { z } from "npm:zod@^4.6.7";
+
+const BoxSchema = z.object({
+  id: z.string().uuid().optional(),
+  slug: z.string().trim().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use lowercase letters, numbers and dashes").min(2).max(60),
+  name: z.string().trim().min(1).max(120),
+  tagline: z.string().trim().max(200).default(""),
+  description: z.string().trim().max(2000).default(""),
+  price: z.coerce.number().min(0).max(100000),
+  pick_count: z.coerce.number().int().min(1).max(30),
+  categories: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+  image_url: z.string().trim().max(500).nullable().optional(),
+  stock: z.coerce.number().int().min(0).max(100000),
+  active: z.boolean().default(true),
+  sort_order: z.coerce.number().int().min(0).max(10000).default(0),
+});
+
+const BoxItemSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().trim().min(1).max(160),
+  category: z.string().trim().min(1).max(60),
+  description: z.string().trim().max(500).default(""),
+  price: z.coerce.number().min(0).max(100000),
+  is_addon: z.boolean().default(false),
+  stock: z.coerce.number().int().min(0).max(100000),
+  active: z.boolean().default(true),
+  sort_order: z.coerce.number().int().min(0).max(10000).default(0),
+});
+
+const IdSchema = z.object({ id: z.string().uuid() });
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,15 +39,25 @@ const rateLimitMap = new Map<string, { count: number; windowStart: number }>();
 const RATE_LIMIT_MAX = 10;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 
+// Only wrong-key attempts count, so a signed-in admin editing stock is never locked out.
 function isRateLimited(ip: string): boolean {
+  const entry = rateLimitMap.get(ip);
+  if (!entry) return false;
+  if (Date.now() - entry.windowStart > RATE_LIMIT_WINDOW_MS) {
+    rateLimitMap.delete(ip);
+    return false;
+  }
+  return entry.count >= RATE_LIMIT_MAX;
+}
+
+function recordFailedAttempt(ip: string): void {
   const now = Date.now();
   const entry = rateLimitMap.get(ip);
   if (!entry || now - entry.windowStart > RATE_LIMIT_WINDOW_MS) {
     rateLimitMap.set(ip, { count: 1, windowStart: now });
-    return false;
+    return;
   }
   entry.count++;
-  return entry.count > RATE_LIMIT_MAX;
 }
 
 Deno.serve(async (req) => {
@@ -47,6 +87,7 @@ Deno.serve(async (req) => {
     const expectedKey = Deno.env.get("ADMIN_SECRET_KEY");
     if (!expectedKey || adminKey !== expectedKey) {
       // Add delay on failed auth to slow brute-force
+      recordFailedAttempt(clientIp);
       await new Promise((r) => setTimeout(r, 1000));
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
@@ -243,6 +284,49 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ ok: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+
+    // ===== Box Variety: boxes, items, add-ons and stock =====
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+    if (action === "list-boxes") {
+      const [boxes, items] = await Promise.all([
+        supabase.from("variety_boxes").select("*").order("sort_order").order("id"),
+        supabase.from("box_items").select("*").order("sort_order").order("id"),
+      ]);
+      if (boxes.error) throw boxes.error;
+      if (items.error) throw items.error;
+      return json({ boxes: boxes.data ?? [], items: items.data ?? [] });
+    }
+
+    if (action === "save-box" || action === "save-box-item") {
+      const table = action === "save-box" ? "variety_boxes" : "box_items";
+      const parsed = (action === "save-box" ? BoxSchema : BoxItemSchema).safeParse(await req.json());
+      if (!parsed.success) return json({ error: "Please check the highlighted details.", fields: parsed.error.flatten().fieldErrors }, 400);
+      const { id, ...values } = parsed.data as { id?: string } & Record<string, unknown>;
+      if ("image_url" in values && !values.image_url) values.image_url = null;
+      const query = id
+        ? supabase.from(table).update(values).eq("id", id)
+        : supabase.from(table).insert(values);
+      const { data, error } = await query.select().single();
+      if (error) {
+        const duplicate = error.code === "23505";
+        if (!duplicate) console.error(`${action} failed`, error);
+        return json({ error: duplicate ? "Another box already uses that web address name." : "Could not save. Please try again." }, duplicate ? 400 : 500);
+      }
+      return json(data);
+    }
+
+    if (action === "delete-box" || action === "delete-box-item") {
+      const parsed = IdSchema.safeParse(await req.json());
+      if (!parsed.success) return json({ error: "id required" }, 400);
+      const { error } = await supabase
+        .from(action === "delete-box" ? "variety_boxes" : "box_items")
+        .delete()
+        .eq("id", parsed.data.id);
+      if (error) throw error;
+      return json({ ok: true });
+    }
 
     // ===== Partner inquiry email delivery test =====
     if (action === "test-partner-inquiry") {

@@ -31,14 +31,24 @@ export type ProductCategory =
   | "Accessories"
   | "CBD Products";
 
+/** A built Box Variety box in the cart: what the shopper picked, sent to checkout by id. */
+export interface BoxCartConfig {
+  boxId: string;
+  picks: Record<string, number>;
+  addons: Record<string, number>;
+  /** Readable contents, e.g. "2× Stoney Ginger Beer 300ml". */
+  lines: string[];
+}
+
 export interface Product {
   id: string;
   name: string;
-  category: ProductCategory;
+  category: ProductCategory | "Box Variety";
   price: number;
   description: string;
   image: string;
   comingSoon?: boolean;
+  box?: BoxCartConfig;
 }
 
 export const categories: ProductCategory[] = [

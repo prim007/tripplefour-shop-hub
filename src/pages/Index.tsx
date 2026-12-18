@@ -6,6 +6,7 @@ import { products, categories } from "@/data/products";
 import ProductCard from "@/components/ProductCard";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import BoxVarietyBanner from "@/components/BoxVarietyBanner";
 import {
   Accordion,
   AccordionContent,
@@ -159,6 +160,8 @@ const Index = () => {
             </div>
           </div>
         </section>
+
+        <BoxVarietyBanner />
 
         {/* BEST SELLERS */}
         <section className="px-4 sm:px-6 py-20 border-t border-border/60">

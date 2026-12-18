@@ -10,6 +10,7 @@ import GeoBanner from "@/components/GeoBanner";
 const navLinks = [
   { to: "/", label: "Home" },
   { to: "/shop", label: "Shop" },
+  { to: "/boxes", label: "Box Variety" },
   { to: "/blog", label: "Blog" },
   { to: "/partners", label: "Partners" },
   { to: "/dispensaries", label: "Wholesale" },

@@ -20,6 +20,13 @@ export default function CartItem({ item }: Props) {
       <div className="flex-1">
         <h4 className="font-display text-sm font-semibold">{product.name}</h4>
         <p className="text-xs text-muted-foreground">{product.category}</p>
+        {product.box && (
+          <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+            {product.box.lines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
         <p className="mt-1 font-bold text-primary">R{product.price.toLocaleString()}</p>
       </div>
       <div className="flex items-center gap-2">

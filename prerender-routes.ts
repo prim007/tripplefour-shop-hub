@@ -93,6 +93,7 @@ const products: { id: string; name: string; price: number; desc: string }[] = [
 
 export const routes: RouteMeta[] = [
   { path: "/shop", title: "Shop CBD Products SA — Edibles, Vapes & Dab | Tripplefour", description: "Shop CBD infused edibles, vapes, dab & accessories online in South Africa. Fast delivery nationwide." },
+  { path: "/boxes", title: "Box Variety — Build Your Own Box | Tripplefour", description: "Build your own box of South African cold drinks, snacks, CBD edibles, CBD oil and smokables. Delivered nationwide." },
   { path: "/blog", title: "CBD Blog SA — News & Guides | Tripplefour", description: "Latest CBD news, guides & tips for South Africa. Edibles, vapes, legal updates and more." },
   { path: "/partners", title: "Partners — Trusted CBD Brands SA | Tripplefour", description: "Meet the CBD & vape brands we partner with across South Africa." },
   { path: "/partners/dirty-vapes", title: "Dirty Vapes — Partner Store | Tripplefour", description: "Shop Dirty Vapes THC carts, disposables & edibles online in South Africa." },
