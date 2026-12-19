@@ -28,6 +28,7 @@ interface ItemRow {
   name: string;
   category: string;
   description: string;
+  image_url: string;
   price: number | string;
   is_addon: boolean;
   stock: number | string;
@@ -63,7 +64,7 @@ export default function AdminBoxes({ adminKey }: { adminKey: string }) {
           image_url: b.image_url ?? "",
         })),
       );
-      setItems((data.items ?? []).map((i: any) => ({ ...i, key: i.id })));
+      setItems((data.items ?? []).map((i: any) => ({ ...i, key: i.id, image_url: i.image_url ?? "" })));
     } catch {
       setFailed(true);
     }
@@ -108,7 +109,7 @@ export default function AdminBoxes({ adminKey }: { adminKey: string }) {
     setBusy(item.key);
     try {
       const { key, ...rest } = item;
-      const saved = await post("save-box-item", rest);
+      const saved = await post("save-box-item", { ...rest, image_url: item.image_url.trim() || null });
       editItem(key, { id: saved.id });
       toast({ title: "Item saved", description: saved.name });
     } catch (e) {
@@ -138,7 +139,7 @@ export default function AdminBoxes({ adminKey }: { adminKey: string }) {
   const addItem = (is_addon: boolean) =>
     setItems((prev) => [
       ...prev,
-      { key: draftKey(), name: "", category: is_addon ? "Add-ons" : "", description: "", price: 0, is_addon, stock: 0, active: true, sort_order: prev.length + 1 },
+      { key: draftKey(), name: "", category: is_addon ? "Add-ons" : "", description: "", image_url: "", price: 0, is_addon, stock: 0, active: true, sort_order: prev.length + 1 },
     ]);
 
   if (failed) {
@@ -281,6 +282,13 @@ export default function AdminBoxes({ adminKey }: { adminKey: string }) {
                       <Button size="sm" className="h-9" disabled={busy === item.key} onClick={() => saveItem(item)}>
                         <Save className="mr-1.5 h-3.5 w-3.5" /> Save
                       </Button>
+                    </div>
+                  </div>
+                  <div className="sm:col-span-12 flex items-center gap-3">
+                    {item.image_url && <img src={item.image_url} alt={item.name} width={48} height={48} loading="lazy" className="h-12 w-12 rounded object-contain" />}
+                    <div className="flex-1">
+                      <Label htmlFor={`ii-${item.key}`} className="text-xs">Item picture link</Label>
+                      <Input id={`ii-${item.key}`} className={field} value={item.image_url} onChange={(e) => editItem(item.key, { image_url: e.target.value })} />
                     </div>
                   </div>
                 </div>

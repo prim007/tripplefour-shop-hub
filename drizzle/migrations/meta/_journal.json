@@ -8,6 +8,13 @@
       "when": 1797594480558,
       "tag": "0000_box_variety",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797669104610,
+      "tag": "0001_box_item_pictures",
+      "breakpoints": true
     }
   ]
 }

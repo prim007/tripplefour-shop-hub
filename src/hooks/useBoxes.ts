@@ -27,7 +27,7 @@ export function useBoxItems() {
     queryFn: async (): Promise<BoxItem[]> => {
       const { data, error } = await supabase
         .from("box_items")
-        .select("id, name, category, description, price, is_addon, stock, active, sort_order")
+        .select("id, name, category, description, image_url, price, is_addon, stock, active, sort_order")
         .order("sort_order", { ascending: true })
         .order("id", { ascending: true });
       if (error) throw error;

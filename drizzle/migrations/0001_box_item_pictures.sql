@@ -1,0 +1,1 @@
+ALTER TABLE public.box_items ADD COLUMN image_url text;

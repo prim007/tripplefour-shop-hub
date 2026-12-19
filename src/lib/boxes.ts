@@ -18,6 +18,7 @@ export interface VarietyBox extends BoxDef {
 
 export interface BoxItem extends BoxItemDef {
   description: string;
+  image_url?: string | null;
   sort_order: number;
 }
 

@@ -52,8 +52,9 @@ function Stepper({ item, qty, canAdd, onChange }: { item: BoxItem; qty: number; 
 function ItemRow({ item, qty, canAdd, priceLabel, onChange }: { item: BoxItem; qty: number; canAdd: boolean; priceLabel: string; onChange: (next: number) => void }) {
   const soldOut = item.stock <= 0;
   return (
-    <li className={`flex items-center justify-between gap-4 border-b border-border/60 py-3 ${soldOut ? "opacity-50" : ""}`}>
-      <div className="min-w-0">
+    <li className={`flex flex-wrap items-center justify-between gap-3 border-b border-border/60 py-3 ${soldOut ? "opacity-50" : ""}`}>
+      {item.image_url && <img src={item.image_url} alt={item.name} width={80} height={80} loading="lazy" className="h-20 w-20 shrink-0 rounded-lg bg-background object-contain" />}
+      <div className="min-w-0 flex-1 basis-32">
         <p className="text-sm font-semibold">{item.name}</p>
         {item.description && <p className="text-xs text-muted-foreground">{item.description}</p>}
         <p className="mt-0.5 text-xs">

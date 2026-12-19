@@ -21,6 +21,7 @@ const BoxItemSchema = z.object({
   name: z.string().trim().min(1).max(160),
   category: z.string().trim().min(1).max(60),
   description: z.string().trim().max(500).default(""),
+  image_url: z.string().trim().max(500).nullable().optional(),
   price: z.coerce.number().min(0).max(100000),
   is_addon: z.boolean().default(false),
   stock: z.coerce.number().int().min(0).max(100000),
